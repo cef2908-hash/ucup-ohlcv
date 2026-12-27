@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UCUP AI LIVE SCALPER</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; padding: 16px; margin: 0; }
+    .card { background: #1e293b; border-radius: 12px; padding: 16px; max-width: 480px; margin: 0 auto; }
+    select, button { padding: 10px; border-radius: 8px; border: 0; font-size: 15px; margin-top: 8px; }
+    button { background: #22c55e; color: #052e16; font-weight: bold; width: 100%; cursor: pointer; }
+    .row { display: flex; gap: 8px; }
+    .row select { flex: 1; }
+    .box { background: #0f172a; border-radius: 8px; padding: 12px; margin-top: 12px; line-height: 1.6; }
+    .signal-BUY { color: #4ade80; font-weight: bold; }
+    .signal-SELL { color: #f87171; font-weight: bold; }
+    .signal-WAIT { color: #facc15; font-weight: bold; }
+    #scan-status { font-size: 13px; color: #94a3b8; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>UCUP AI LIVE SCALPER</h2>
+    <div class="row">
+      <select id="pair-select">
+        <option value="BTC/USD">BTC/USD</option>
+        <option value="XAU/USD">XAU/USD</option>
+        <option value="ETH/USD">ETH/USD</option>
+      </select>
+      <select id="tf-select">
+        <option value="5m" selected>5m</option>
+        <option value="15m">15m</option>
+        <option value="1h">1h</option>
+      </select>
+    </div>
+    <button onclick="runUcupScan()">Scan Sekarang</button>
+    <label style="display:block;margin-top:10px;font-size:14px;">
+      <input type="checkbox" onchange="toggleAutoScan(this.checked)" /> Auto-Scan (30 detik)
+    </label>
+    <div id="scan-status">Siap</div>
+
+    <div class="box">
+      <div>Sumber: <b id="scan-source">-</b></div>
+      <div>Harga: <b id="scan-price">-</b></div>
+      <div>Sinyal: <span id="scan-signal">-</span> (<span id="scan-conf">0%</span>)</div>
+      <div>Entry: <b id="scan-entry">-</b></div>
+      <div>SL: <b id="scan-sl">-</b> | TP1: <b id="scan-tp1">-</b> | TP2: <b id="scan-tp2">-</b></div>
+      <div>EMA 20/50: <b id="scan-ema">-</b></div>
+      <div>RSI 14: <b id="scan-rsi">-</b> | ATR 14: <b id="scan-atr">-</b></div>
+      <div>Alasan: <span id="scan-reasons">-</span></div>
+    </div>
+  </div>
+
+  <script>
+    const UCUP_API_BASE = "https://ucup-ohlcv.vercel.app/api/scan";
+    let autoScanTimer = null;
+
+    async function runUcupScan() {
+      const pair = document.getElementById("pair-select").value;
+      const tf = document.getElementById("tf-select").value;
+      const statusEl = document.getElementById("scan-status");
+      statusEl.textContent = "Mengambil data...";
+
+      try {
+        const url = `${UCUP_API_BASE}?pair=${encodeURIComponent(pair)}&tf=${encodeURIComponent(tf)}`;
+        const res = await fetch(url, { cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || "Gagal ambil data");
+
+        document.getElementById("scan-source").textContent = data.source || "-";
+        document.getElementById("scan-price").textContent = data.price ?? "-";
+        const sigEl = document.getElementById("scan-signal");
+        sigEl.textContent = data.signal || "-";
+        sigEl.className = `signal-${data.signal || "WAIT"}`;
+        document.getElementById("scan-conf").textContent = `${data.confidence ?? 0}%`;
+        document.getElementById("scan-entry").textContent = data.entry ?? "-";
+        document.getElementById("scan-sl").textContent = data.sl ?? "WAIT";
+        document.getElementById("scan-tp1").textContent = data.tp1 ?? "WAIT";
+        document.getElementById("scan-tp2").textContent = data.tp2 ?? "WAIT";
+        document.getElementById("scan-ema").textContent = `${data.ema20 ?? "-"} / ${data.ema50 ?? "-"}`;
+        document.getElementById("scan-rsi").textContent = data.rsi14 ?? "-";
+        document.getElementById("scan-atr").textContent = data.atr14 ?? "-";
+        document.getElementById("scan-reasons").textContent =
+          Array.isArray(data.reasons) && data.reasons.length ? data.reasons.join(" • ") : "-";
+
+        const wib = new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour12: false });
+        statusEl.textContent = `Live • ${wib} WIB`;
+      } catch (e) {
+        statusEl.textContent = `Error: ${e.message}`;
+      }
+    }
+
+    function toggleAutoScan(enabled) {
+      if (autoScanTimer) clearInterval(autoScanTimer);
+      autoScanTimer = null;
+      if (enabled) {
+        runUcupScan();
+        autoScanTimer = setInterval(runUcupScan, 30000);
+      }
+    }
+  </script>
+</body>
+</html>
